@@ -548,7 +548,7 @@ def sort_msgs_by_received(msgs: List[email.message.EmailMessage]) -> List[email.
         tosort.append((latest_rdt, msg))
 
     sortedmsgs = list()
-    for rdt, msg in sorted(tosort):
+    for rdt, msg in sorted(tosort, key=lambda x: x[0]):
         sortedmsgs.append(msg)
 
     return sortedmsgs
