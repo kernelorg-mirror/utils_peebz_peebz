@@ -645,7 +645,7 @@ def msg_parse_for_bug(msg: email.message.EmailMessage) -> Tuple[str, Tuple[str, 
         cs = 'utf-8'
     cpay = bbody.decode(cs, errors='replace')
     # Strip signature if we find it
-    chunks = cpay.rsplit('-- ', maxsplit=1)
+    chunks = cpay.rsplit('\n-- \n', maxsplit=1)
     cbody = chunks[0]
     lsub = b4.LoreSubject(msg.get('Subject', ''))
     subject = lsub.subject
