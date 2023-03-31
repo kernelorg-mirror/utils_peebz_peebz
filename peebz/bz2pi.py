@@ -16,7 +16,7 @@ from fnmatch import fnmatch
 logger = peebz.logger
 
 
-def process_new_comments(bid: int, dry_run: bool = False):
+def process_new_comments(bid: int, privacy_mode: bool = False, dry_run: bool = False):
     config = peebz.get_config()
     cdatas = peebz.bz_get_newest_comments_for_bid(bid)
     for cdata in cdatas:
@@ -47,11 +47,16 @@ def process_new_comments(bid: int, dry_run: bool = False):
             continue
         clines = cdata['text'].strip().splitlines()
         inre_cid = None
+        comment_author = cdata['creator']
+        if privacy_mode:
+            comment_author = comment_author.split('@')[0]
+            logger.debug('Privacy mode, comment_author=%s', comment_author)
+
         bodyvals = {
             'bzname': config['bugzilla'].get('name'),
             'bug_url': config['bugzilla'].get('bugmask', '').format(bug_id=bid),
             'comment_url': config['bugzilla'].get('bugmask', '').format(bug_id=bid) + f"#c{cdata['count']}",
-            'comment_author': cdata['creator'],
+            'comment_author': comment_author,
         }
         if cdata['attachment_id']:
             logger.info('Processing new attachment for bug_id=%s, comment_id=%s', bid, cid)
@@ -80,14 +85,16 @@ def process_new_comments(bid: int, dry_run: bool = False):
             bodytpt = peebz.get_template_by_bid('new_comment_notify', bid)
 
         msg = email.message.EmailMessage()
-        msg['Reply-To'] = b4.format_addrs([('', cdata['creator'])])
+        if not privacy_mode:
+            msg['Reply-To'] = b4.format_addrs([('', cdata['creator'])])
         body = bodytpt.safe_substitute(bodyvals)
         body = peebz.add_bot_signature(body)
         msg.set_payload(body, charset='utf-8')
         msgid = peebz.notify_bug(bid, cid, msg, inre_cid=inre_cid, dry_run=dry_run)
         if msgid and not dry_run:
             peebz.db_store_msgid_bid_cid(msgid, bid, cid)
-            peebz.db_store_recipients(bid, {cdata['creator']})
+            if not privacy_mode:
+                peebz.db_store_recipients(bid, {cdata['creator']})
             # TODO: This assumes that comments are always in incremental order
             lastcheck = cdata['creation_time'].replace('T', ' ').rstrip('Z')
             peebz.db_store_notify_last_check(bid, lastcheck)
@@ -109,17 +116,22 @@ def main(cmdargs: argparse.Namespace) -> None:
     logger.info('Getting a list of changed bugs since %s', since)
     buglist = peebz.bz_get_changed_bugs(since)
     seen = set()
+    config = peebz.get_config()
     if buglist:
         for bdata in buglist:
             logger.debug('Looking at %s: %s', bdata['id'], bdata['summary'])
             bid = bdata['id']
+            cconf = peebz.get_component_config(bdata['product'], bdata['component'])
+            if config['bugzilla'].get('privacy_mode', False) or cconf.get('bz_privacy_mode', False):
+                privacy_mode = True
+            else:
+                privacy_mode = False
+            process_new_comments(bid, privacy_mode=privacy_mode, dry_run=cmdargs.dry_run)
             seen.add(bid)
-            process_new_comments(bid, dry_run=cmdargs.dry_run)
     else:
         logger.info('No changes to any tracked bugs')
 
     # Now go by product/component and handle new bug queries if defined
-    config = peebz.get_config()
     for bz_product, bz_components in config['components'].items():
         for bz_component in bz_components.keys():
             cconf = peebz.get_component_config(bz_product, bz_component)
@@ -136,11 +148,15 @@ def main(cmdargs: argparse.Namespace) -> None:
                 'quicksearch': qs,
             }
             buglist = peebz.bz_get_query_bugs(params, exclude=seen)
+            if config['bugzilla'].get('privacy_mode', False) or cconf.get('bz_privacy_mode', False):
+                privacy_mode = True
+            else:
+                privacy_mode = False
             if buglist:
                 logger.info('Processing %s matching quicksearch bugs', len(buglist))
                 for bid in buglist:
                     seen.add(bid)
-                    process_new_comments(bid, dry_run=cmdargs.dry_run)
+                    process_new_comments(bid, privacy_mode=privacy_mode, dry_run=cmdargs.dry_run)
             else:
                 logger.info('No changed bugs matching these parameters.')
 

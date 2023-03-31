@@ -35,6 +35,7 @@ pi_must_bz_groups = ['editbugs']
 pi_url = 'https://lore.kernel.org/all/'
 pi_assign_regex = '^bugbot assign to (\S+)'
 bz_new_bugs_quicksearch = 'OPEN flag:bugbot+'
+bz_privacy_mode = true
 alwayscc = ['bugs@lists.linux.dev']
 
 [templates]

@@ -381,7 +381,7 @@ def bz_get_changed_bugs(since: str, include_untracked: bool = False) -> List:
     logger.debug('Querying for changed bugs since %s', since)
     params = {
         'chfieldfrom': since,
-        'include_fields': 'id,summary',
+        'include_fields': 'id,summary,product,component',
     }
     rdata = bz_rest('bug', params=params)
     if include_untracked:
@@ -406,7 +406,7 @@ def bz_get_changed_bugs(since: str, include_untracked: bool = False) -> List:
 
 def bz_quicksearch_bugs(query: str) -> Dict:
     params = {
-        'include_fields': 'id,summary',
+        'include_fields': 'id,summary,product,component',
         'quicksearch': query,
     }
     return bz_rest('bug', params=params)
@@ -414,7 +414,7 @@ def bz_quicksearch_bugs(query: str) -> Dict:
 
 def bz_get_query_bugs(params: Dict, exclude: Set[int]) -> List[int]:
     if 'include_fields' not in params:
-        params['include_fields'] = 'id,summary'
+        params['include_fields'] = 'id,summary,product,component'
     rdata = bz_rest('bug', params=params)
     bids = list()
     for bdata in rdata['bugs']:
@@ -755,12 +755,19 @@ def get_bug_recipients(bid: int) -> Set[str]:
         logger.debug('No in-database recipients for bid=%s', bid)
     # Now get all bug cc recipients
     bdata = bz_get_bug(bid, resolve_dupes=True)
-    bugr = set(bdata['cc'])
-    bugr.add(bdata['assigned_to'])
-    bugr.add(bdata['creator'])
-    bugr.update(get_recipients_by_product_component(bdata['product'], bdata['component']))
-    allrecip.update(bugr)
+    product = bdata['product']
+    component = bdata['component']
     config = get_config()
+    cconf = get_component_config(product, component)
+    bugr = get_recipients_by_product_component(product, component)
+    if config['bugzilla'].get('privacy_mode', False) or cconf.get('bz_privacy_mode', False):
+        logger.debug('Privacy mode on, not adding addresses from the bug')
+    else:
+        bugr.update(bdata['cc'])
+        bugr.add(bdata['assigned_to'])
+        bugr.add(bdata['creator'])
+
+    allrecip.update(bugr)
     subsystem_cf = config['bugzilla'].get('subsystem_cf')
     if subsystem_cf:
         subr = get_recipients_by_subsystem(bdata[subsystem_cf])
