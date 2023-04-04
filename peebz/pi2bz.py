@@ -11,6 +11,7 @@ import urllib.parse
 import email.message
 import gzip
 import datetime
+import re
 
 from typing import List, Set
 
@@ -153,8 +154,24 @@ def update_component(product: str, component: str, dry_run: bool = False):
                 author = peebz.msg_get_author(msg)
                 fromaddr = author[1]
                 if not peebz.bz_check_user_allowed(fromaddr, product, component):
-                    logger.debug('skipping msg %s', msg.get('Subject'))
+                    logger.debug('author=%s not allowed, skipping msg %s', fromaddr, msg.get('Subject'))
                     continue
+                # Check fine trigger, if configured
+                trigger_res = cconf.get('pi_trigger_regexes', list())
+                if trigger_res:
+                    payload = peebz.msg_get_payload(msg)
+                    found = False
+                    for trigger_re in trigger_res:
+                        matches = re.search(trigger_re, payload, flags=re.I | re.M)
+                        if matches:
+                            logger.debug('found trigger_regex: %s', trigger_re)
+                            found = True
+                            break
+
+                    if not found:
+                        logger.debug('trigger_regexes not found, skipping msg %s', msg.get('Subject'))
+                        continue
+
                 # Retrieve and queue up the entire thread
                 try:
                     tmsgs = get_sorted_thread(url, msgid)

@@ -1,0 +1,14 @@
+Bugzilla-to-PI
+----------------------------------------
+[_] Newly added comments without an (In reply to) should thread the latest comment
+[_] Collect all recipients for the initial bug tracking notification
+
+
+PI-to-Bugzilla
+----------------------------------------
+[X] Trigger bugbot on more precise phrases
+
+
+Documentation
+----------------------------------------
+[_] Write basic README

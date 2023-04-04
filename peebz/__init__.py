@@ -636,8 +636,7 @@ def msg_get_author(msg: email.message.EmailMessage) -> Tuple[str, str]:
     return author
 
 
-def msg_parse_for_bug(msg: email.message.EmailMessage) -> Tuple[str, Tuple[str, str], str, str, List[Dict]]:
-    msgid = b4.LoreMessage.get_clean_msgid(msg)
+def msg_get_payload(msg: email.message.EmailMessage, strip_quoted: bool = False) -> str:
     mp = msg.get_body(preferencelist=('plain',))
     bbody = mp.get_payload(decode=True)
     cs = mp.get_content_charset()
@@ -647,6 +646,19 @@ def msg_parse_for_bug(msg: email.message.EmailMessage) -> Tuple[str, Tuple[str, 
     # Strip signature if we find it
     chunks = cpay.rsplit('\n-- \n', maxsplit=1)
     cbody = chunks[0]
+    if not strip_quoted:
+        return cbody
+
+    stripped = list()
+    for line in cbody.splitlines():
+        if not line.startswith('> '):
+            stripped.append(line)
+    return '\n'.join(stripped)
+
+
+def msg_parse_for_bug(msg: email.message.EmailMessage) -> Tuple[str, Tuple[str, str], str, str, List[Dict]]:
+    msgid = b4.LoreMessage.get_clean_msgid(msg)
+    cbody = msg_get_payload(msg)
     lsub = b4.LoreSubject(msg.get('Subject', ''))
     subject = lsub.subject
     atts = msg_get_valid_attachments(msg)

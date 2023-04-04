@@ -9,7 +9,7 @@ import peebz
 import b4
 import re
 
-from typing import Tuple, Dict
+from typing import Tuple, Dict, List
 
 import email.message
 import email.utils
@@ -116,6 +116,31 @@ def new_comment_from_msg(bid: int, cid: int, msg: email.message.EmailMessage, dr
     return cid
 
 
+def get_assignee(msg: email.message.EmailMessage, regexes: List[str]) -> str:
+    payload = peebz.msg_get_payload(msg)
+    fromaddr = peebz.msg_get_author(msg)[1]
+    assignee = None
+
+    for regex in regexes:
+        matches = re.search(regex, payload, flags=re.I | re.M)
+        if matches:
+            assignee = matches.groups()[0]
+            if assignee == 'me':
+                logger.debug('me=%s', fromaddr)
+                assignee = fromaddr
+            # Does this user exist?
+            try:
+                peebz.bz_get_user(assignee)
+                logger.debug('found assignee=%s (matched regex: %s)', assignee, regex)
+                # First match wins
+                break
+            except LookupError:
+                logger.info('Unable to assign to %s: no such user', assignee)
+                assignee = None
+
+    return assignee
+
+
 def process_rfc2822(msg: email.message.EmailMessage, product: str, component: str,
                     dry_run: bool = False) -> None:
     # Ignore any messages that have an X-Bugzilla-Product header,
@@ -159,28 +184,21 @@ def process_rfc2822(msg: email.message.EmailMessage, product: str, component: st
                 new_bug_notification(bid, cid, dry_run=dry_run)
 
     # Do we have any assign triggers?
-    assign_re = cconf.get('pi_assign_regex')
-    if assign_re:
-        matches = re.search(assign_re, msg.as_string(), flags=re.I | re.M)
-        if matches:
+    assign_res = cconf.get('pi_assign_regexes')
+    if assign_res:
+        assignee = get_assignee(msg, assign_res)
+        if assignee:
+            # Is this person allowed to set assignees?
             author = peebz.msg_get_author(msg)
             fromaddr = author[1]
             if peebz.bz_check_user_allowed(fromaddr, product, component):
-                assign_to = matches.groups()[0]
-                if assign_to == 'me':
-                    logger.debug('me=%s', fromaddr)
-                    assign_to = fromaddr
-                # Does this user exist?
-                try:
-                    peebz.bz_get_user(assign_to)
-                    if not dry_run:
-                        peebz.bz_assign_bug(bid, assign_to)
-                    else:
-                        logger.debug('---DRY RUN---')
-                        logger.debug('Would have assigned bid=%s to %s', bid, assign_to)
-
-                except LookupError:
-                    logger.info('Unable to assign %s to %s: no such user', bid, assign_to)
+                if not dry_run:
+                    peebz.bz_assign_bug(bid, assignee)
+                else:
+                    logger.debug('---DRY RUN---')
+                    logger.debug('Would have assigned bid=%s to %s', bid, assignee)
+            else:
+                logger.debug('User %s is not allowed to set assignees', fromaddr)
 
 
 def main(cmdargs: argparse.Namespace) -> None:

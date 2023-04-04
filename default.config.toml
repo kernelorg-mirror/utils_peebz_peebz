@@ -33,7 +33,9 @@ new_bug_send_notification = true
 pi_query = '(nq:"bugbot on" OR nq:"bugbot assign")'
 pi_must_bz_groups = ['editbugs']
 pi_url = 'https://lore.kernel.org/all/'
-pi_assign_regex = '^bugbot assign to (\S+)'
+# These are always multiline, case-insensitive
+pi_trigger_regexes = ['^bugbot on\s*$', '^bugbot assign to \S+$']
+pi_assign_regexes = ['^bugbot assign to (\S+)']
 bz_new_bugs_quicksearch = 'OPEN flag:bugbot+'
 bz_privacy_mode = true
 alwayscc = ['bugs@lists.linux.dev']
