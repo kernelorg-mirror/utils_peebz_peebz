@@ -140,7 +140,9 @@ def update_component(product: str, component: str, dry_run: bool = False):
             pass
         qquery = urllib.parse.quote_plus(query)
         query_url = url.rstrip('/') + f'/?x=m&q={qquery}'
-        lastdt = now.strftime('%Y%m%d%H%M%S')
+        # Give a 10-minute overlap buffer
+        bufferago = now - datetime.timedelta(minutes=10)
+        lastdt = bufferago.strftime('%Y%m%d%H%M%S')
         try:
             msgs = get_query_results(query_url)
             for msg in msgs:
