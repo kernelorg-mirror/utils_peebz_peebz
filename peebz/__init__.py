@@ -63,7 +63,10 @@ def get_config() -> Dict:
 
 def get_component_config(product: str, component: str) -> Dict:
     config = get_config()
-    return config['components'][product][component]
+    try:
+        return config['components'][product][component]
+    except KeyError:
+        return dict()
 
 
 def get_template_by_bid(tptname: str, bid: int) -> Template:
@@ -757,6 +760,14 @@ def get_recipients_by_subsystem(subsystem: str) -> Set[str]:
         return set()
 
 
+def get_privacy_mode(product: str, component: str) -> bool:
+    config = get_config()
+    if config['bugzilla'].get('privacy_mode', False):
+        return True
+    cconf = get_component_config(product, component)
+    return cconf.get('bz_privacy_mode', False)
+
+
 def get_bug_recipients(bid: int) -> Set[str]:
     # Get all db-stored recipients
     # TODO: implement "onlyto"
@@ -770,9 +781,8 @@ def get_bug_recipients(bid: int) -> Set[str]:
     product = bdata['product']
     component = bdata['component']
     config = get_config()
-    cconf = get_component_config(product, component)
     bugr = get_recipients_by_product_component(product, component)
-    if config['bugzilla'].get('privacy_mode', False) or cconf.get('bz_privacy_mode', False):
+    if get_privacy_mode(product, component):
         logger.debug('Privacy mode on, not adding addresses from the bug')
     else:
         bugr.update(bdata['cc'])

@@ -121,16 +121,7 @@ def main(cmdargs: argparse.Namespace) -> None:
         for bdata in buglist:
             logger.debug('Looking at %s: %s', bdata['id'], bdata['summary'])
             bid = bdata['id']
-            privacy_mode = False
-            if config['bugzilla'].get('privacy_mode', False):
-                privacy_mode = True
-            else:
-                try:
-                    cconf = peebz.get_component_config(bdata['product'], bdata['component'])
-                    if cconf.get('bz_privacy_mode', False):
-                        privacy_mode = True
-                except KeyError:
-                    pass
+            privacy_mode = peebz.get_privacy_mode(bdata['product'], bdata['component'])
             process_new_comments(bid, privacy_mode=privacy_mode, dry_run=cmdargs.dry_run)
             seen.add(bid)
     else:
