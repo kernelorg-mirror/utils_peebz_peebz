@@ -38,6 +38,8 @@ def cmd_bzdump(cmdargs):
         rdata = peebz.bz_get_user(cmdargs.username)
     elif cmdargs.quicksearch:
         rdata = peebz.bz_quicksearch_bugs(query=cmdargs.quicksearch)
+    elif cmdargs.attachment_id:
+        rdata = peebz.bz_get_attachment_by_aid(int(cmdargs.attachment_id))
     else:
         sys.exit(1)
 

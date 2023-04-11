@@ -64,8 +64,9 @@ You can reply to this message to join the discussion.
 '''
 
 new_attachment_notify = '''
-${comment_author} added a new attachment via ${bzname}.
-You can download it by following the link below.
+${comment_author} added an attachment on ${bzname}:
+
+${comment_text}
 
 File: ${file_name} (${content_type})
 Size: ${human_size}

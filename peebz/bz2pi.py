@@ -73,16 +73,17 @@ def process_new_comments(bid: int, privacy_mode: bool = False, dry_run: bool = F
                 attachment_id=cdata['attachment_id'])
         else:
             logger.info('Processing new comment for bug_id=%s, comment_id=%s', bid, cid)
-            fline = clines[0]
-            matches = re.search(r'\(In reply to.*from comment #(\d+)', fline, flags=re.I)
-            if matches:
-                inre_count = int(matches.groups()[0])
-                try:
-                    inre_cid = peebz.bz_get_cid_by_bid_count(bid, inre_count)
-                except LookupError:
-                    pass
-            bodyvals['comment_text'] = '\n'.join(clines)
             bodytpt = peebz.get_template_by_bid('new_comment_notify', bid)
+
+        fline = clines[0]
+        matches = re.search(r'\(In reply to.*from comment #(\d+)', fline, flags=re.I)
+        if matches:
+            inre_count = int(matches.groups()[0])
+            try:
+                inre_cid = peebz.bz_get_cid_by_bid_count(bid, inre_count)
+            except LookupError:
+                pass
+        bodyvals['comment_text'] = '\n'.join(clines)
 
         msg = email.message.EmailMessage()
         if not privacy_mode:

@@ -453,7 +453,7 @@ def bz_get_attachment_by_aid(aid: int, include_fields: Optional[str] = None) -> 
                 radata['human_size'] = get_human_size(radata['size'])
             return radata
 
-    raise LookupError('No matching attachment_id found: %s', aid)
+    raise LookupError('No matching attachment_id found: %s' % aid)
 
 
 def bz_get_all_comments_by_bid(bid: int) -> List[Dict]:
