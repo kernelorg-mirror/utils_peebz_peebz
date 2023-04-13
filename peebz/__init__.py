@@ -86,7 +86,7 @@ def get_template_by_product_component(tptname: str, product: str, component: str
 def get_msgid_link(msgid: str) -> str:
     config = get_config()
     linkmask = config['bugzilla'].get('linkmask', 'https://lore.kernel.org/{msgid}')
-    return linkmask.format(msgid=urllib.parse.quote_plus(msgid))
+    return linkmask.format(msgid=urllib.parse.quote_plus(msgid, safe='@'))
 
 
 def bz_rest(path: str, payload: Dict = None, params: Dict = None, method: str = 'GET') -> Dict:
