@@ -140,6 +140,15 @@ def bz_add_atts_to_bug(bid: int, atts: List[Dict]) -> List[int]:
     return aids
 
 
+def bz_set_bug_status_resolution(bid: int, status: str, resolution: str) -> None:
+    payload = {
+        'status': status,
+        'resolution': resolution,
+    }
+    logger.debug('Setting bug_id=%s status=%s resolution=%s', bid, status, resolution)
+    bz_rest(f'bug/{bid}', payload, method='PUT')
+
+
 def bz_add_new_bug(payload: Dict) -> Tuple[int, int]:
     if 'version' not in payload:
         payload['version'] = 'unspecified'
@@ -325,6 +334,29 @@ def db_get_recipients(bid: int) -> Set[str]:
     return set(x[0] for x in fa)
 
 
+def db_get_bugs_for_commit(csha: str) -> Set[int]:
+    engine, dbconn = db_get_sa()
+    md = sa.MetaData()
+    t_cmap = sa.Table('commit_bug_mapping', md, autoload=True, autoload_with=engine)
+    logger.debug('Querying for commit_id=%s', csha)
+    q = sa.select([t_cmap.c.bug_id]).where(t_cmap.c.commit_id == csha)
+    rp = dbconn.execute(q)
+    fa = rp.fetchall()
+    if not len(fa):
+        return set()
+
+    return set(x[0] for x in fa)
+
+
+def db_store_bug_for_commit(csha: str, bid: int) -> None:
+    engine, dbconn = db_get_sa()
+    md = sa.MetaData()
+    t_cmap = sa.Table('commit_bug_mapping', md, autoload=True, autoload_with=engine)
+    logger.debug('Storing bug_id=%s for commit_id=%s', bid, csha)
+    q = sa.insert(t_cmap).values(bug_id=bid, commit_id=csha)
+    dbconn.execute(q)
+
+
 def db_store_recipients(bid: int, recipients: Set[str]) -> None:
     # TODO: add ability to unsubscribe?
     try:
@@ -344,7 +376,6 @@ def db_store_recipients(bid: int, recipients: Set[str]) -> None:
         q = sa.insert(t_recip).values(bug_id=bid, email=addr)
         dbconn.execute(q)
         logger.debug(' Added %s', addr)
-    return
 
 
 def db_get_meta_value(key: str) -> str:
@@ -922,6 +953,13 @@ def db_init_sa_sqlite_db(engine: sa.engine.Engine, dbconn: sa.engine.Connection)
     sa.Index('idx_msgid_commentid', bmap.c.message_id, bmap.c.comment_id, unique=True)
     sa.Index('idx_msgid_bugid', bmap.c.message_id, bmap.c.bug_id, unique=True)
 
+    cmap = sa.Table('commit_bug_mapping', md,
+                    sa.Column('row_id', sa.Integer(), primary_key=True),
+                    sa.Column('bug_id', sa.Integer(), nullable=False),
+                    sa.Column('commit_id', sa.Text(), nullable=False),
+                    )
+    # a commit can close multiple bugs
+    sa.Index('idx_commitid_bugid', cmap.c.commit_id, cmap.c.bug_id, unique=False)
     recip = sa.Table('recipients', md,
                      sa.Column('row_id', sa.Integer(), primary_key=True),
                      sa.Column('bug_id', sa.Integer(), nullable=False),

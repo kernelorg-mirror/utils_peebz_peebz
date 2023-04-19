@@ -29,6 +29,11 @@ def cmd_pi2bz(cmdargs):
     peebz.pi2bz.main(cmdargs)
 
 
+def cmd_git2bz(cmdargs):
+    import peebz.git2bz
+    peebz.git2bz.main(cmdargs)
+
+
 def cmd_bzdump(cmdargs):
     import json
     from pygments import highlight, lexers, formatters
@@ -77,6 +82,12 @@ def setup_parser() -> argparse.ArgumentParser:
     sp_pi2bz.add_argument('--product', help='Only run queries for this product')
     sp_pi2bz.add_argument('--component', help='Only run queries for this component')
     sp_pi2bz.set_defaults(func=cmd_pi2bz)
+
+    # git2bz : query git repositories to find commits that interest us
+    sp_git2bz = subparsers.add_parser('git2bz', help='Query git repos for bug mentioning commits')
+    sp_git2bz.add_argument('--product', help='Only run queries for this product')
+    sp_git2bz.add_argument('--component', help='Only run queries for this component')
+    sp_git2bz.set_defaults(func=cmd_git2bz)
 
     # bz2pi: query bugzilla and sends out any mail updates
     sp_bz2pi = subparsers.add_parser('bz2pi', help='Send emails about bugzilla-originated changes')

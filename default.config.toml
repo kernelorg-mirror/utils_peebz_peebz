@@ -39,6 +39,12 @@ pi_assign_regexes = ['^bugbot assign to (\S+)']
 bz_new_bugs_quicksearch = 'OPEN flag:bugbot+'
 bz_privacy_mode = true
 alwayscc = ['bugs@lists.linux.dev']
+# watched git repositories
+git_repos = [['/path/to/repo', 'master', 'https://web.url/foo/id=%.12s']]
+git_log_queries = ['bugzilla.kernel.org']
+git_log_mentions_regexes = ['https://bugzilla.kernel.org/.*id=(\d+)']
+git_log_closes_regexes = ['^Closes:\s+https://bugzilla.kernel.org/.*id=(\d+)']
+git_closes_with = ['RESOLVED', 'CODE_FIX']
 
 [templates]
 parse_bug_intro = '${author} writes:'
@@ -75,6 +81,14 @@ Link: ${attachment_url}
 ${summary}
 
 You can reply to this message to join the discussion.
+'''
+
+new_commit_notify = '''
+${commit_author} writes in commit ${commit_id}:
+
+${commit_text}
+
+(via ${commit_url})
 '''
 
 botsig = '''
