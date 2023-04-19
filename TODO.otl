@@ -9,6 +9,17 @@ PI-to-Bugzilla
 [X] Trigger bugbot on more precise phrases
 [_] Create patches as attachments
 
+
+Git-to-Bugzilla
+----------------------------------------
+[X] Implement core git-to-bugzilla functionality
+
+
+General
+----------------------------------------
+[_] Add cron mode to simplify invocation for all components
+
+
 Documentation
 ----------------------------------------
 [_] Write basic README
