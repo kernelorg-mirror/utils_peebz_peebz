@@ -34,6 +34,15 @@ def cmd_git2bz(cmdargs):
     peebz.git2bz.main(cmdargs)
 
 
+def cmd_cron(cmdargs):
+    logger.info('--- Running bz2pi ---')
+    cmd_bz2pi(cmdargs)
+    logger.info('--- Running pi2bz ---')
+    cmd_pi2bz(cmdargs)
+    logger.info('--- Running git2bz ---')
+    cmd_git2bz(cmdargs)
+
+
 def cmd_bzdump(cmdargs):
     import json
     from pygments import highlight, lexers, formatters
@@ -92,6 +101,9 @@ def setup_parser() -> argparse.ArgumentParser:
     # bz2pi: query bugzilla and sends out any mail updates
     sp_bz2pi = subparsers.add_parser('bz2pi', help='Send emails about bugzilla-originated changes')
     sp_bz2pi.set_defaults(func=cmd_bz2pi)
+
+    sp_cron = subparsers.add_parser('cron', help='Run all actions defined in the config ("cron mode")')
+    sp_cron.set_defaults(func=cmd_cron)
 
     # show  : command to show REST raw REST output
     sp_bzdump = subparsers.add_parser('bzdump', help='Show colorized raw REST output from bugzilla API')
