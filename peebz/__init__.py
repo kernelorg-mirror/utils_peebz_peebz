@@ -10,6 +10,7 @@ import b4
 import sys
 import uuid
 import datetime
+import gzip
 
 import urllib.parse
 
@@ -24,6 +25,9 @@ from sqlalchemy.exc import NoSuchTableError
 # Policy we use for saving mail locally
 emlpolicy = email.policy.EmailPolicy(utf8=True, cte_type='8bit', max_line_length=None,
                                      message_factory=email.message.EmailMessage)
+
+# force b4 to use EmailMessage factory
+b4.emlpolicy = emlpolicy
 
 REQSESSION = None
 CONFIG = dict()
@@ -848,6 +852,10 @@ def make_msgid(bid: int, cid: Optional[int]) -> str:
     return msgid
 
 
+def get_msgid(msg: email.message.EmailMessage) -> str:
+    return b4.LoreMessage.get_clean_msgid(msg)
+
+
 def notify_bug(bid: int, cid: Optional[int], msg: email.message.EmailMessage, inre_cid: Optional[int] = None,
                dry_run: bool = False) -> str:
     bdata = bz_get_bug(bid, resolve_dupes=True)
@@ -906,6 +914,51 @@ def add_bot_signature(body: str) -> str:
     }
     body += sigtpt.safe_substitute(sigvals)
     return body
+
+
+def pi_get_mbox(resp) -> List[email.message.EmailMessage]:
+    if resp.status_code != 200:
+        raise LookupError('Server returned an error: %s' % resp.status_code)
+    t_mbox = gzip.decompress(resp.content)
+    resp.close()
+    if not len(t_mbox):
+        raise LookupError('mbox is empty')
+    # noinspection PyTypeChecker
+    return b4.split_and_dedupe_pi_results(t_mbox)
+
+
+def pi_get_query_results(query_url: str) -> List[email.message.EmailMessage]:
+    loc = urllib.parse.urlparse(query_url)
+    logger.debug('query=%s', query_url)
+    logger.debug('grabbing search results from %s', loc.netloc)
+    session = get_requests_session()
+    # For the query to retrieve a mbox file, we need to send a POST request
+    resp = session.post(query_url, data='')
+    return pi_get_mbox(resp)
+
+
+def pi_get_new_since(url, msgid, since: str) -> List[email.message.EmailMessage]:
+    loc = urllib.parse.urlparse(url)
+    logger.debug('grabbing thread from %s', loc.netloc)
+    mbox_url = url.rstrip('/') + '/' + urllib.parse.quote_plus(msgid)
+    session = get_requests_session()
+    if since:
+        mbox_url += '/?x=m&q=' + urllib.parse.quote_plus(f'dt:{since}..')
+        return pi_get_query_results(mbox_url)
+
+    mbox_url += '/t.mbox.gz'
+    logger.debug('mbox_url=%s', mbox_url)
+    resp = session.get(mbox_url)
+    msgs = pi_get_mbox(resp)
+    # for whole threads, return a strict thread
+    return b4.get_strict_thread(msgs, msgid)
+
+
+def pi_get_sorted_thread(url: str, msgid: str, since: Optional[str] = None) -> List[email.message.EmailMessage]:
+    msgs = pi_get_new_since(url, msgid, since)
+    if not msgs:
+        raise LookupError('No new messages matching url=%s, msgid=%s, since=%s' % (url, msgid, since))
+    return sort_msgs_by_received(msgs)
 
 
 def db_get_sa() -> Tuple[sa.engine.Engine, sa.engine.Connection]:
