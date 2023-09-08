@@ -3,7 +3,7 @@ name = 'peebz'
 version = '0.1'
 description = 'A bridge between public-inbox, bugzilla, and git'
 readme = 'README.md'
-requires-python = '>=3.8'
+requires-python = '>=3.6'
 license = {file = 'COPYING'}
 authors = [
     { name = 'Konstantin Ryabitsev', email = 'konstantin@linuxfoundation.org' }
