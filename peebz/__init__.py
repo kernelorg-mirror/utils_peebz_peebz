@@ -8,6 +8,7 @@ import logging
 import base64
 import b4
 import sys
+import os
 import uuid
 import datetime
 import gzip
@@ -104,7 +105,10 @@ def bz_rest(path: str, payload: Dict = None, params: Dict = None, method: str = 
     url = '{BZURL}/{path}'.format(BZURL=config['bugzilla'].get('resturl').rstrip('/'), path=path)
     logger.debug('Querying url=%s', url)
     myparams = dict() if params is None else dict(params)
-    myparams['api_key'] = config['bugzilla'].get('apikey', '')
+    apikey = config['bugzilla'].get('apikey')
+    if not apikey:
+        apikey = os.getenv('BZAPIKEY', '')
+    myparams['api_key'] = apikey
     ses = get_requests_session()
     if method == 'GET':
         res = ses.get(url, params=myparams)
@@ -968,7 +972,10 @@ def db_get_sa() -> Tuple[sa.engine.Engine, sa.engine.Connection]:
         try:
             dburl = config['db']['dburl']
         except KeyError:
-            raise LookupError('CRITICAL: main.dburl not set in config file')
+            # we may pass it via env, which lets us better manage secrets
+            dburl = os.getenv('DBURL')
+            if not dburl:
+                raise LookupError('CRITICAL: main.dburl not set in config file')
 
         db_pool_recycle = int(config['db'].get('dbpoolrecycle', '300'))
         SAENGINE = sa.create_engine(dburl, pool_recycle=db_pool_recycle)
